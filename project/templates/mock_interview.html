@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% from "_macros.html" import dots, empty %}
+{% set active_page = 'mock_interview' %}
+{% block title %}AI mock interview{% endblock %}
+{% block page_title %}AI mock interview &amp; skill verification{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card-x mb-4">
+      <div class="card-title-x">
+        <span>Start a mock interview</span>
+        <span class="pill {{ 'pill-purple' if ai_enabled else 'pill-na' }}">{{ 'AI mode' if ai_enabled else 'Rubric mode' }}</span>
+      </div>
+      <p class="text-muted small">Answer 3 adaptive conceptual &amp; practical questions on a skill. Your verified interview score blends into your skill proficiency level.</p>
+      <form method="post" action="{{ url_for('interview.start') }}" data-loading="Starting interview…">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label class="form-label" for="interviewSkill">Choose skill</label>
+          <select class="form-select" id="interviewSkill" name="skill_id" required>
+            <option value="">Select a skill…</option>
+            {% if career_skills %}
+              <optgroup label="Your career skills">
+                {% for sk in career_skills %}
+                  <option value="{{ sk.skill_id }}" {{ 'selected' if preselect_skill == sk.skill_id }}>
+                    {{ sk.name }}{% if levels.get(sk.skill_id) %} (Now: {{ levels[sk.skill_id].level }}/5){% endif %}
+                  </option>
+                {% endfor %}
+              </optgroup>
+            {% endif %}
+            <optgroup label="All skills">
+              {% for sk in other_skills %}
+                <option value="{{ sk.skill_id }}" {{ 'selected' if not career_skills and preselect_skill == sk.skill_id }}>{{ sk.name }} ({{ sk.category }})</option>
+              {% endfor %}
+            </optgroup>
+          </select>
+        </div>
+        <button class="btn btn-gradient w-100" type="submit"><i class="bi bi-chat-square-quote me-1"></i>Start 3-question interview</button>
+      </form>
+    </div>
+
+    <div class="card-x">
+      <div class="card-title-x">Recent interviews</div>
+      {% if history %}
+        <div class="list-group list-group-flush">
+          {% for h in history %}
+          <a class="list-group-item list-group-item-action px-0 d-flex justify-content-between align-items-center" href="{{ url_for('interview.mock_interview', id=h.id) }}">
+            <div>
+              <div class="fw-semibold">{{ h.skill_name }}</div>
+              <small class="text-muted">{{ h.created_at.strftime('%d %b %Y, %H:%M') }}</small>
+            </div>
+            {% if h.status == 'completed' %}
+              <span class="pill pill-met">{{ h.avg_score }}/5 · L{{ h.awarded_level }}</span>
+            {% else %}
+              <span class="pill pill-medium">In progress</span>
+            {% endif %}
+          </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">No mock interviews yet. Pick a skill above to begin.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card-x d-flex flex-column">
+      {% if not active %}
+        {{ empty('bi-chat-square-quote', 'Select a skill on the left to start an interactive 3-question mock interview. Each answer gets scored (1–5) with strengths and missing concepts.') }}
+      {% else %}
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-3 border-bottom">
+          <div>
+            <h5 class="mb-0">{{ active.skill_name }} Mock Interview</h5>
+            <small class="text-muted">
+              {% if active.career_title %}Target: {{ active.career_title }} · {% endif %}
+              Evaluated by {{ 'AI Mentor' if active.source == 'ai' else 'Rubric Evaluator' }}
+            </small>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            {% if active.status == 'completed' %}
+              <span class="pill pill-met"><i class="bi bi-patch-check-fill"></i>Completed · {{ active.avg_score }}/5</span>
+            {% else %}
+              <span class="pill pill-purple">Question {{ active.turns|length }} of {{ active.total_questions }}</span>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="chat-feed flex-grow-1 mb-3" id="interviewFeed">
+          {% for t in active.turns %}
+            <div class="chat-bubble chat-ai">
+              <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                <strong class="small text-primary"><i class="bi bi-robot me-1"></i>Interviewer · Q{{ t.turn_number }}</strong>
+                <span class="pill {{ 'pill-met' if t.difficulty == 'easy' else 'pill-medium' if t.difficulty == 'medium' else 'pill-high' }} text-capitalize">{{ t.difficulty }}</span>
+              </div>
+              <div>{{ t.question_text }}</div>
+            </div>
+            {% if t.user_answer %}
+              <div class="chat-bubble chat-user">{{ t.user_answer }}</div>
+              <div class="chat-bubble chat-eval">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <strong class="small"><i class="bi bi-clipboard2-check me-1 text-primary"></i>Evaluation</strong>
+                  <span class="pill {{ 'pill-met' if t.score >= 4 else 'pill-medium' if t.score == 3 else 'pill-high' }}">Score: {{ t.score }}/5</span>
+                </div>
+                <div class="small mb-2">{{ t.feedback }}</div>
+                <div class="small text-success"><strong>Strengths:</strong> {{ t.strengths }}</div>
+                <div class="small text-muted"><strong>To improve:</strong> {{ t.missing_points }}</div>
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+
+        {% if active.status == 'completed' %}
+          <div class="alert alert-success mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <strong>{{ active.overall_summary }}</strong>
+              <div class="small mt-1">Awarded interview level: {{ dots(active.awarded_level) }} ({{ levels[active.awarded_level] }})</div>
+            </div>
+            <div class="d-flex gap-2">
+              <a class="btn btn-sm btn-gradient" href="{{ url_for('analysis.analyze_skills') }}">View skill gap</a>
+              <a class="btn btn-sm btn-soft" href="{{ url_for('interview.mock_interview') }}">New interview</a>
+            </div>
+          </div>
+        {% else %}
+          <form id="interviewAnswerForm" data-interview-id="{{ active.id }}">
+            <label class="form-label small" for="interviewAnswerInput">Your answer</label>
+            <textarea class="form-control mb-2" id="interviewAnswerInput" rows="3" maxlength="2000" placeholder="Explain clearly in 2–4 sentences, mentioning key concepts or examples…" required></textarea>
+            <div class="d-flex justify-content-between align-items-center gap-2">
+              <small class="text-muted">Tip: Mention why/how it works and include a practical example.</small>
+              <button class="btn btn-gradient" id="interviewSendBtn" type="submit"><i class="bi bi-send me-1"></i>Submit answer</button>
+            </div>
+          </form>
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

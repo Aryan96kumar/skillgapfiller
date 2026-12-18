@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% from "_macros.html" import dots %}
+{% set active_page = 'assessment' %}
+{% block title %}Skill assessment{% endblock %}
+{% block page_title %}Skill assessment{% endblock %}
+{% block content %}
+{% if result %}
+<div class="card-x mb-4" style="border:2px solid var(--blue)">
+  <div class="card-title-x">
+    <span><i class="bi bi-trophy text-warning me-2"></i>Assessment result
+      <span class="pill pill-purple ms-2">{{ 'Adaptive Timed Quiz' if result.attempt.mode == 'adaptive' else 'Standard Assessment' }}</span>
+    </span>
+    <span class="text-muted small">{{ result.attempt.created_at.strftime('%d %b %Y, %H:%M') }}</span>
+  </div>
+  <div class="row g-3 align-items-center">
+    <div class="col-md-3 text-center">
+      {% if result.attempt.total_questions %}
+        <div class="display-5 fw-bold text-gradient">{{ result.attempt.score_percent|round|int }}%</div>
+        <div class="text-muted">{{ result.attempt.correct_answers }} of {{ result.attempt.total_questions }} correct</div>
+        {% if result.judgment %}
+          <div class="mt-2">
+            <span class="pill {{ result.judgment.badge }}">{{ result.judgment.tier }}</span>
+            <div class="small text-muted mt-1">{{ result.judgment.message }}</div>
+          </div>
+        {% endif %}
+        {% if result.difficulty %}
+        <div class="d-flex justify-content-center gap-1 flex-wrap mt-2">
+          {% for d, label in (('easy', 'Beginner'), ('medium', 'Intermediate'), ('hard', 'Expert')) %}
+            {% if result.difficulty.get(d) %}
+              <span class="pill {{ 'pill-met' if d == 'easy' else 'pill-medium' if d == 'medium' else 'pill-high' }}">{{ label }}: {{ result.difficulty[d].correct }}/{{ result.difficulty[d].answered }}</span>
+            {% endif %}
+          {% endfor %}
+        </div>
+        {% endif %}
+      {% else %}<div class="text-muted">Self-assessment only (no quiz answers submitted)</div>{% endif %}
+    </div>
+    <div class="col-md-9">
+      {% if result.breakdown %}<div class="table-responsive"><table class="table mb-0"><thead><tr><th>Skill</th><th>Correct</th><th>Quiz score</th><th>Quiz level</th></tr></thead><tbody>
+        {% for b in result.breakdown %}<tr><td class="fw-semibold">{{ b.name }}</td><td>{{ b.correct }} / {{ b.answered }}</td><td>{{ b.percent }}%</td><td>{{ dots(b.level) }} {{ b.level_name }}</td></tr>{% endfor %}
+      </tbody></table></div>{% endif %}
+      <div class="mt-3 d-flex gap-2 flex-wrap">
+        <a class="btn btn-gradient" href="{{ url_for('analysis.analyze_skills') }}">View skill gap analysis</a>
+        <a class="btn btn-outline-gradient" href="{{ url_for('recommendation.ai_recommendations') }}">Get AI recommendations</a>
+        <a class="btn btn-soft" href="{{ url_for('interview.mock_interview') }}"><i class="bi bi-chat-square-quote me-1"></i>Verify with mock interview</a>
+      </div>
+    </div>
+  </div>
+
+  {% if result.review %}
+  <hr class="my-4">
+  <div class="fw-bold mb-3"><i class="bi bi-journal-check me-1 text-primary"></i>Detailed answer review &amp; explanations</div>
+  <div class="row g-3">
+    {% for item in result.review %}
+    <div class="col-lg-6">
+      <div class="border rounded-3 p-3 h-100 {{ 'bg-light' if not item.is_correct }}">
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+          <div>
+            <span class="pill pill-purple">{{ item.skill_name }}</span>
+            <span class="pill {{ 'pill-met' if item.difficulty == 'easy' else 'pill-medium' if item.difficulty == 'medium' else 'pill-high' }} text-capitalize ms-1">{{ item.difficulty }}</span>
+          </div>
+          {% if item.is_correct %}
+            <span class="pill pill-met"><i class="bi bi-check-circle-fill"></i>Correct</span>
+          {% else %}
+            <span class="pill pill-high"><i class="bi bi-x-circle-fill"></i>Incorrect</span>
+          {% endif %}
+        </div>
+        <div class="fw-semibold small mb-2">{{ loop.index }}. {{ item.question_text }}</div>
+        <div class="small mb-1"><strong>Your answer:</strong> <span class="{{ 'text-success' if item.is_correct else 'text-danger' }}">{{ item.chosen_text or '—' }}</span></div>
+        {% if not item.is_correct %}
+          <div class="small mb-1"><strong>Correct answer:</strong> <span class="text-success">{{ item.correct_text }}</span></div>
+        {% endif %}
+        {% if item.explanation %}
+          <div class="small text-muted mt-2"><i class="bi bi-lightbulb me-1 text-warning"></i>{{ item.explanation }}</div>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div><h4 class="mb-1">{{ career.title }} skills</h4>
+    <p class="text-muted mb-0">Take the <strong>Adaptive Timed Quiz</strong> (difficulty adjusts to your answers) or update your self-ratings below. Unassessed skills are never counted as zero.</p></div>
+</div>
+
+{# ======================== ADAPTIVE TIMED QUIZ ======================== #}
+<div class="card-x mb-4" id="adaptiveQuizBox" style="border-left:5px solid var(--blue)">
+  <div id="aqSetup">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <h5 class="mb-0"><i class="bi bi-lightning-charge-fill text-primary me-1"></i>Adaptive Timed Quiz</h5>
+          <span class="pill pill-purple">{{ total_questions }} questions ({{ diff_counts.easy }} Beginner · {{ diff_counts.medium }} Intermediate · {{ diff_counts.hard }} Expert)</span>
+        </div>
+        <p class="text-muted small mb-0">Choose your starting quiz level and timer—difficulty adapts automatically as you answer, with instant explanations.</p>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <select class="form-select form-select-sm" id="aqSkill" style="width:auto" aria-label="Skill filter">
+          <option value="">All {{ career.title }} skills</option>
+          {% for sk in skills %}{% if sk.questions %}<option value="{{ sk.skill_id }}">{{ sk.name }} ({{ sk.questions|length }} Qs)</option>{% endif %}{% endfor %}
+        </select>
+        <select class="form-select form-select-sm" id="aqStyle" style="width:auto" aria-label="Quiz mode">
+          <option value="adaptive" selected>Adaptive (auto-adjusts)</option>
+          <option value="fixed">Strict level check</option>
+        </select>
+        <select class="form-select form-select-sm" id="aqCount" style="width:auto" aria-label="Question count">
+          <option value="5">5 questions</option>
+          <option value="10" selected>10 questions</option>
+          <option value="15">15 questions</option>
+        </select>
+        <button type="button" class="btn btn-gradient" id="aqStartBtn" {{ 'disabled' if total_questions == 0 }}><i class="bi bi-play-fill me-1"></i>Start Timed Quiz</button>
+      </div>
+    </div>
+
+    <div class="row g-2" role="radiogroup" aria-label="Quiz level">
+      <div class="col-md-4">
+        <label class="q-option d-flex justify-content-between align-items-center m-0">
+          <span><input type="radio" name="aqLevel" value="beginner"><strong>Beginner</strong> <small class="text-muted d-block ms-4">Starts Easy · 60s / question</small></span>
+          <span class="pill pill-met">Easy</span>
+        </label>
+      </div>
+      <div class="col-md-4">
+        <label class="q-option d-flex justify-content-between align-items-center m-0">
+          <span><input type="radio" name="aqLevel" value="intermediate" checked><strong>Intermediate</strong> <small class="text-muted d-block ms-4">Starts Medium · 45s / question</small></span>
+          <span class="pill pill-medium">Medium</span>
+        </label>
+      </div>
+      <div class="col-md-4">
+        <label class="q-option d-flex justify-content-between align-items-center m-0">
+          <span><input type="radio" name="aqLevel" value="expert"><strong>Expert</strong> <small class="text-muted d-block ms-4">Starts Hard · 30s / question</small></span>
+          <span class="pill pill-high">Hard</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-none" id="aqStage">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="fw-bold" id="aqCounter">Question 1</span>
+        <span class="pill pill-purple" id="aqSkillBadge">Skill</span>
+        <span class="pill pill-medium text-capitalize" id="aqDiffBadge">medium</span>
+        <span class="pill pill-low d-none" id="aqStreakBadge">Streak: 0</span>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <span class="quiz-timer" id="aqTimer"><i class="bi bi-clock me-1"></i><span id="aqTimeText">07:30</span></span>
+        <button type="button" class="btn btn-soft btn-sm d-none" id="aqFinishEarlyBtn">Finish &amp; Save</button>
+      </div>
+    </div>
+    <div class="progress mb-3"><div class="progress-bar" id="aqBar" style="width:0%"></div></div>
+    <div class="question mb-3">
+      <div class="fw-semibold fs-6 mb-2" id="aqQuestionText"></div>
+      <div id="aqOptions"></div>
+    </div>
+    <div class="alert d-none mb-3" id="aqFeedback"></div>
+    <div class="d-flex justify-content-between align-items-center">
+      <small class="text-muted" id="aqHint">Select an option and submit to see the explanation.</small>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-gradient" id="aqSubmitBtn">Submit Answer</button>
+        <button type="button" class="btn btn-gradient d-none" id="aqNextBtn">Next Question <i class="bi bi-arrow-right ms-1"></i></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ======================== SELF-ASSESSMENT + CLASSIC FORM ======================== #}
+<div class="card-x mb-3 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <div class="d-flex align-items-center gap-2 flex-wrap">
+    <span class="small fw-bold text-muted me-1">Practice quiz level:</span>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Filter practice quiz by level" id="practiceLevelFilter">
+      <button type="button" class="btn btn-gradient active" data-diff="all">All levels</button>
+      <button type="button" class="btn btn-soft" data-diff="easy">Beginner</button>
+      <button type="button" class="btn btn-soft" data-diff="medium">Intermediate</button>
+      <button type="button" class="btn btn-soft" data-diff="hard">Expert</button>
+    </div>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <span class="quiz-timer" id="practiceTimer"><i class="bi bi-stopwatch me-1"></i><span id="practiceTimeText">00:00</span></span>
+    <button type="button" class="btn btn-soft btn-sm" id="practiceTimerBtn"><i class="bi bi-play-fill me-1"></i>Start 10m timer</button>
+  </div>
+</div>
+<form method="post" action="{{ url_for('assessment.submit_assessment') }}" id="assessmentForm">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row g-4">
+    {% for sk in skills %}
+    <div class="col-xl-6">
+      <div class="card-x">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <div><h5 class="mb-0">{{ sk.name }}</h5><small class="text-muted">{{ sk.category }} · requires <strong>{{ levels[sk.required_level] }}</strong></small></div>
+          {% if sk.current %}<span class="pill pill-purple" title="Last assessed {{ sk.current.assessed_at.strftime('%d %b %Y') }}">Now: {{ levels[sk.current.level] }}</span>
+          {% else %}<span class="pill pill-na">Not assessed</span>{% endif %}
+        </div>
+        <label class="form-label small mb-1" for="self_{{ sk.skill_id }}">Self-assessment</label>
+        <select class="form-select mb-3" name="self_{{ sk.skill_id }}" id="self_{{ sk.skill_id }}" data-self>
+          <option value="">— Skip (not assessed) —</option>
+          {% for n, label in levels.items() %}<option value="{{ n }}" {{ 'selected' if sk.current and sk.current.self_level == n }}>{{ n }} · {{ label }}</option>{% endfor %}
+        </select>
+        {% if sk.questions %}
+          <div class="small fw-bold mb-2">Practice quiz ({{ sk.questions|length }} question{{ 's' if sk.questions|length != 1 }})</div>
+          {% for q in sk.questions %}
+          <div class="question" data-q-diff="{{ q.difficulty }}">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <div class="fw-semibold">{{ loop.index }}. {{ q.question_text }}</div>
+              <span class="pill {{ 'pill-met' if q.difficulty == 'easy' else 'pill-medium' if q.difficulty == 'medium' else 'pill-high' }}">{{ 'Beginner' if q.difficulty == 'easy' else 'Intermediate' if q.difficulty == 'medium' else 'Expert' }}</span>
+            </div>
+            {% for o in q.options %}
+            <label class="q-option"><input type="radio" name="q_{{ q.id }}" value="{{ o.id }}">{{ o.option_text }}</label>
+            {% endfor %}
+          </div>
+          {% endfor %}
+        {% else %}<p class="small text-muted mb-0">No quiz questions for this skill yet. Use self-assessment.</p>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="sticky-submit mt-4">
+    <div class="card-x d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+      <span class="text-muted"><i class="bi bi-pencil-square me-1"></i><span id="answeredCount">0 answers, 0 self-ratings</span></span>
+      <button class="btn btn-gradient px-4" type="submit"><i class="bi bi-send-check me-1"></i>Submit assessment</button>
+    </div>
+  </div>
+</form>
+
+{% if history %}
+<div class="card-x mt-4"><div class="card-title-x">Recent attempts</div>
+  <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Date</th><th>Career</th><th>Mode</th><th>Score</th><th>Questions</th><th></th></tr></thead><tbody>
+    {% for h in history %}<tr><td>{{ h.created_at.strftime('%d %b %Y, %H:%M') }}</td><td>{{ h.career_title or '—' }}</td>
+      <td><span class="pill {{ 'pill-purple' if h.mode == 'adaptive' else 'pill-na' }} text-capitalize">{{ h.mode or 'standard' }}</span></td>
+      <td>{% if h.total_questions %}{{ h.score_percent|round|int }}%{% else %}<span class="text-muted">Self-assessment</span>{% endif %}</td>
+      <td>{{ h.correct_answers }} / {{ h.total_questions }}</td>
+      <td class="text-end"><a class="btn btn-soft btn-sm" href="{{ url_for('assessment.assessment', result=h.id) }}">Review</a></td></tr>{% endfor %}
+  </tbody></table></div></div>
+{% endif %}
+{% endblock %}

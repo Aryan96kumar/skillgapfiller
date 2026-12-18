@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Register{% endblock %}
+{% block public %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="text-center mb-4">
+      <span class="brand-logo mx-auto mb-3" style="width:52px;height:52px;font-size:1.5rem"><i class="bi bi-person-plus"></i></span>
+      <h3 class="mb-1">Create your account</h3><p class="text-muted mb-0">Start closing your skill gaps today</p>
+    </div>
+    <form method="post" class="needs-validation" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-3">
+        <label class="form-label" for="full_name">Full name</label>
+        <input class="form-control" id="full_name" name="full_name" value="{{ form.full_name }}" minlength="2" maxlength="100" required autocomplete="name">
+        <div class="invalid-feedback">Please enter your full name (2+ characters).</div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="email">Email address</label>
+        <input class="form-control" id="email" name="email" type="email" value="{{ form.email }}" maxlength="150" required autocomplete="email">
+        <div class="invalid-feedback">Please enter a valid email address.</div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="password">Password</label>
+        <div class="input-icon">
+          <input class="form-control" id="password" name="password" type="password" minlength="8" pattern="(?=.*[A-Za-z])(?=.*\d).{8,}" required autocomplete="new-password" data-pw-main>
+          <button type="button" class="toggle-pw" aria-label="Show password"><i class="bi bi-eye"></i></button>
+        </div>
+        <div class="pw-meter"><span></span></div>
+        <div class="form-text">At least 8 characters with a letter and a number.</div>
+        <div class="invalid-feedback">Password needs 8+ characters, a letter and a number.</div>
+      </div>
+      <div class="mb-4">
+        <label class="form-label" for="confirm_password">Confirm password</label>
+        <input class="form-control" id="confirm_password" name="confirm_password" type="password" required autocomplete="new-password" data-pw-confirm>
+        <div class="invalid-feedback">Passwords must match.</div>
+      </div>
+      <button class="btn btn-gradient w-100 py-2" type="submit">Register</button>
+    </form>
+    <p class="text-center text-muted mt-4 mb-0">Already have an account? <a class="fw-semibold" href="{{ url_for('auth.login') }}">Log in</a></p>
+  </div>
+</div>
+{% endblock %}

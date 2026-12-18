@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% set public_page = True %}
+{% block title %}{{ title }}{% endblock %}
+{% block public %}
+<div class="auth-wrap">
+  <div class="auth-card text-center">
+    <div class="display-3 fw-bold text-gradient">{{ code }}</div>
+    <h3 class="mt-2">{{ title }}</h3>
+    <p class="text-muted">{{ message }}</p>
+    <a class="btn btn-gradient" href="{{ url_for('auth.index') }}">Back to home</a>
+  </div>
+</div>
+{% endblock %}

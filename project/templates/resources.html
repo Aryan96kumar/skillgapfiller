@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_macros.html" import type_icon %}
+{% set active_page = 'resources' %}
+{% block title %}Learning resources{% endblock %}
+{% block page_title %}Learning resources{% endblock %}
+{% block content %}
+<div class="card-x mb-4">
+  <div class="row g-3 align-items-end">
+    <div class="col-lg-5"><label class="form-label" for="resSearch">Search</label><input class="form-control" id="resSearch" placeholder="Search by title, skill or keyword…"></div>
+    <div class="col-6 col-lg-3"><label class="form-label" for="resType">Type</label>
+      <select class="form-select" id="resType"><option value="">All types</option>{% for t in types %}<option value="{{ t }}">{{ {'youtube':'YouTube tutorials','course':'Free courses','documentation':'Official documentation','practice':'Practice websites','challenge':'Coding challenges'}[t] }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-lg-3"><label class="form-label" for="resCategory">Category</label>
+      <select class="form-select" id="resCategory"><option value="">All categories</option>{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select></div>
+    <div class="col-lg-1"><button class="btn btn-soft w-100" id="resReset" type="button" title="Reset filters"><i class="bi bi-x-lg"></i></button></div>
+  </div>
+  <div class="small text-muted mt-3"><i class="bi bi-patch-check text-success me-1"></i>Showing <strong id="resCount">{{ resources|length }}</strong> admin-verified resources.</div>
+</div>
+<div class="row g-4" id="resourceList">
+  {% for r in resources %}
+  <div class="col-md-6 col-xl-4" data-res data-type="{{ r.resource_type }}" data-category="{{ r.category }}" data-search="{{ (r.title ~ ' ' ~ (r.description or '') ~ ' ' ~ (r.skill_name or '') ~ ' ' ~ r.category)|lower }}">
+    <div class="card-x hover resource-card d-flex flex-column">
+      <div class="d-flex justify-content-between mb-2"><span class="pill pill-purple badge-type"><i class="bi {{ type_icon(r.resource_type) }}"></i>{{ r.resource_type }}</span>{% if r.skill_name %}<span class="pill pill-low">{{ r.skill_name }}</span>{% endif %}</div>
+      <h6 class="mb-1">{{ r.title }}</h6>
+      <p class="small text-muted flex-grow-1">{{ r.description }}</p>
+      <a class="btn btn-soft btn-sm align-self-start" href="{{ r.url }}" target="_blank" rel="noopener noreferrer">Open resource <i class="bi bi-box-arrow-up-right ms-1"></i></a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+<div id="resNone" class="card-x empty d-none mt-3"><i class="bi bi-search"></i>No resources match your filters.</div>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "_macros.html" import priority, empty, type_icon %}
+{% set active_page = 'recommendations' %}
+{% block title %}AI recommendations{% endblock %}
+{% block page_title %}AI recommendations{% endblock %}
+{% block content %}
+{% set s = analysis.summary %}
+<div class="card-x mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <h4 class="mb-1">Personalised plan for {{ analysis.career.title }}</h4>
+      <p class="text-muted mb-0">Built from your real assessment data ({{ s.assessed }} of {{ s.total_required }} skills assessed) and the career requirements.</p>
+    </div>
+    <form method="post" data-loading="Generating… this can take up to a minute">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-gradient" type="submit"><i class="bi bi-stars me-1"></i>{{ 'Regenerate recommendations' if rec else 'Generate recommendations' }}</button>
+    </form>
+  </div>
+</div>
+
+{% if stale %}<div class="alert alert-warning"><i class="bi bi-arrow-repeat me-1"></i>Your skill levels changed after these recommendations were created. Regenerate to refresh them.</div>{% endif %}
+
+{% if not rec %}
+  <div class="card-x">
+    {% if s.assessed == 0 %}{{ empty('bi-ui-checks', 'Complete a skill assessment first. Recommendations are generated from your actual results.', url_for('assessment.assessment'), 'Take assessment') }}
+    {% else %}{{ empty('bi-stars', 'You have assessed skills but have not generated recommendations yet. Click "Generate recommendations".') }}{% endif %}
+  </div>
+{% else %}
+  <div class="card-x mb-4" style="border-left:5px solid var(--purple)">
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+      <span class="pill {{ 'pill-purple' if rec.source == 'ai' else 'pill-na' }}"><i class="bi {{ 'bi-stars' if rec.source == 'ai' else 'bi-gear' }}"></i>{{ 'AI generated' if rec.source == 'ai' else 'Rule-based' }}</span>
+      <small class="text-muted">Saved {{ rec.created_at.strftime('%d %b %Y, %H:%M') }}</small>
+    </div>
+    <p class="mb-0 fs-6">{{ rec.payload.summary }}</p>
+    {% if rec.note %}<p class="small text-muted mt-2 mb-0"><i class="bi bi-info-circle me-1"></i>{{ rec.note }}</p>{% endif %}
+  </div>
+
+  <h5 class="mb-3">Learn these skills first, in this order</h5>
+  <div class="row g-4">
+    {% for r in rec.payload.recommendations %}
+    <div class="col-xl-6">
+      <div class="card-x">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <div class="d-flex gap-3"><div class="week-num">{{ loop.index }}</div><div><h5 class="mb-0">{{ r.skill }}</h5><small class="text-muted">{{ r.current_name }} → {{ r.required_name }}</small></div></div>
+          {{ priority(r.priority) }}
+        </div>
+        <p class="text-muted">{{ r.reason }}</p>
+        <div class="small fw-bold mb-1">Topics to learn</div>
+        <ul class="small ps-3">{% for t in r.topics %}<li>{{ t }}</li>{% endfor %}</ul>
+        <div class="small fw-bold mb-1">Practical assignments</div>
+        <ul class="small ps-3">{% for a in r.assignments %}<li>{{ a }}</li>{% endfor %}</ul>
+        {% if r.resources %}
+          <div class="small fw-bold mb-1">Courses and tutorials <span class="text-muted fw-normal">(verified)</span></div>
+          <div class="mb-2">{% for res in r.resources %}<a class="d-block small mb-1" href="{{ res.url }}" target="_blank" rel="noopener noreferrer"><i class="bi {{ type_icon(res.type) }} me-1"></i>{{ res.title }}</a>{% endfor %}</div>
+        {% endif %}
+        <div class="pt-2 border-top"><span class="pill pill-purple"><i class="bi bi-clock"></i>About {{ r.duration_weeks }} week{{ 's' if r.duration_weeks != 1 }}</span></div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="text-center mt-4"><a class="btn btn-gradient" href="{{ url_for('recommendation.roadmap') }}"><i class="bi bi-map me-1"></i>Open my weekly roadmap</a></div>
+{% endif %}
+
+{% if history %}
+<div class="card-x mt-4"><div class="card-title-x">Saved recommendation history</div>
+  <div class="table-responsive"><table class="table mb-0"><thead><tr><th>#</th><th>Generated</th><th>Source</th></tr></thead><tbody>
+    {% for h in history %}<tr><td>{{ h.id }}</td><td>{{ h.created_at.strftime('%d %b %Y, %H:%M') }}</td><td>{{ 'AI' if h.source == 'ai' else 'Rule-based' }}</td></tr>{% endfor %}
+  </tbody></table></div></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% set active_page = 'career' %}
+{% block title %}Choose career{% endblock %}
+{% block page_title %}Career selection{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <p class="text-muted mb-0">Select your target career. You can change it at any time, and your assessed skill levels are kept.</p>
+  <input class="form-control" id="careerSearch" placeholder="Search careers or skills…" style="max-width:280px" aria-label="Search careers">
+</div>
+<div class="row g-4">
+  {% for c in careers %}
+  <div class="col-md-6 col-xl-4" data-career="{{ (c.title ~ ' ' ~ c.description ~ ' ' ~ (c.skills|map(attribute='name')|join(' ')))|lower }}">
+    <div class="card-x hover career-card d-flex flex-column {{ 'selected' if c.id == selected_id }}">
+      <div class="d-flex align-items-start justify-content-between mb-3">
+        <div class="career-icon"><i class="bi {{ c.icon }}"></i></div>
+        {% if c.id == selected_id %}<span class="pill pill-met"><i class="bi bi-check-circle-fill"></i>Your goal</span>{% endif %}
+      </div>
+      <h5>{{ c.title }}</h5>
+      <p class="text-muted">{{ c.description }}</p>
+      <div class="mb-2 small fw-bold">Required skills</div>
+      <div class="mb-3">{% for s in c.skills %}<span class="skill-tag" title="Required: {{ levels[s.required_level] }}">{{ s.name }} · L{{ s.required_level }}</span>{% endfor %}</div>
+      <button class="btn btn-link p-0 text-start mb-3" type="button" data-bs-toggle="collapse" data-bs-target="#ov{{ c.id }}">Career overview <i class="bi bi-chevron-down"></i></button>
+      <div class="collapse" id="ov{{ c.id }}"><p class="small text-muted">{{ c.overview }}</p></div>
+      <form method="post" action="{{ url_for('career.select_career') }}" class="mt-auto">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="career_id" value="{{ c.id }}">
+        <button class="btn {{ 'btn-soft' if c.id == selected_id else 'btn-gradient' }} w-100" type="submit">
+          {{ 'Keep this career' if c.id == selected_id else ('Switch to this career' if selected_id else 'Select career') }}</button>
+      </form>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12"><div class="card-x empty">No careers are available yet.</div></div>
+  {% endfor %}
+</div>
+<p class="small text-muted mt-3">L1 = Beginner · L2 = Basic · L3 = Intermediate · L4 = Advanced · L5 = Expert</p>
+{% endblock %}

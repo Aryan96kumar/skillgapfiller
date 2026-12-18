@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty %}
+{% set active_page = 'roadmap' %}
+{% block title %}Learning roadmap{% endblock %}
+{% block page_title %}Learning roadmap{% endblock %}
+{% block content %}
+{% if not roadmap %}
+  <div class="card-x">{{ empty('bi-map', 'You do not have a roadmap yet. Generate recommendations and your weekly plan will be created automatically.', url_for('recommendation.ai_recommendations'), 'Go to recommendations') }}</div>
+{% else %}
+  {% if stale %}<div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2"><span><i class="bi bi-arrow-repeat me-1"></i>Your skill levels changed after this roadmap was created.</span>
+    <form method="post" action="{{ url_for('recommendation.regenerate_roadmap') }}" data-loading="Regenerating…"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-gradient" type="submit">Regenerate now</button></form></div>{% endif %}
+
+  <div class="card-x mb-4">
+    <div class="row g-3 align-items-center">
+      <div class="col-lg-6"><h4 class="mb-1">{{ roadmap.title }}</h4><small class="text-muted">Created {{ roadmap.created_at.strftime('%d %b %Y') }}</small></div>
+      <div class="col-lg-4">
+        <div class="d-flex justify-content-between small fw-semibold mb-1"><span><span data-rm-done>{{ counts.done }}</span> of {{ counts.total }} tasks done</span><span data-rm-percent>{{ counts.percent }}%</span></div>
+        <div class="progress"><div class="progress-bar" data-rm-bar style="width: {{ counts.percent }}%"></div></div>
+        <small class="text-muted"><span data-rm-pending>{{ counts.pending }}</span> pending · {{ counts.hours|round(1) }} h total</small>
+      </div>
+      <div class="col-lg-2 text-lg-end">
+        <form method="post" action="{{ url_for('recommendation.regenerate_roadmap') }}" data-confirm="Regenerate your roadmap? Your current roadmap will be archived and progress on it will start fresh." data-loading="Working…">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-outline-gradient btn-sm" type="submit"><i class="bi bi-arrow-repeat me-1"></i>Regenerate</button></form>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    {% for w in weeks %}
+    <div class="col-12">
+      <div class="card-x week-card">
+        <div class="d-flex flex-wrap gap-3 align-items-start mb-2">
+          <div class="week-num">{{ w.week }}</div>
+          <div class="flex-grow-1"><h5 class="mb-1">Week {{ w.week }}: {{ w.title }}</h5><div class="text-muted small"><i class="bi bi-bullseye me-1"></i><strong>Objective:</strong> {{ w.objective }}</div></div>
+          <div class="text-end small text-muted"><div><i class="bi bi-clock me-1"></i>{{ w.hours|round(1) }} h</div><div><span class="week-done">{{ w.done }}</span>/{{ w.tasks|length }} done</div></div>
+        </div>
+        {% for t in w.tasks %}
+        <div class="task {{ 'done' if t.is_completed }}">
+          <input class="form-check-input task-check mt-1" type="checkbox" data-id="{{ t.id }}" id="task{{ t.id }}" {{ 'checked' if t.is_completed }} aria-label="Mark task complete">
+          <div class="flex-grow-1">
+            <label for="task{{ t.id }}" class="task-title fw-semibold d-block mb-0" style="cursor:pointer">{{ t.title }}</label>
+            <div class="small text-muted">{{ t.description }}</div>
+            <div class="small mt-1 d-flex flex-wrap gap-2 align-items-center">
+              {% if t.skill_name %}<span class="pill pill-purple">{{ t.skill_name }}</span>{% endif %}
+              <span class="text-muted"><i class="bi bi-clock me-1"></i>{{ t.estimated_hours|round(1) }} h</span>
+              {% if t.topics %}<span class="text-muted"><i class="bi bi-journal-text me-1"></i>{{ t.topics }}</span>{% endif %}
+              {% if t.resource_url %}<a href="{{ t.resource_url }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-1"></i>{{ t.resource_title }}</a>{% endif %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

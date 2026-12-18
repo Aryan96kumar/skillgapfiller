@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stat, priority, empty %}
+{% set active_page = 'dashboard' %}
+{% set use_charts = True %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block content %}
+{% set s = analysis.summary %}
+<div class="hero-banner mb-4">
+  <div class="row align-items-center position-relative" style="z-index:1">
+    <div class="col-md-8">
+      <h2 class="mb-1">Welcome back, {{ user.full_name.split(' ')[0] }}!</h2>
+      {% if analysis.career %}
+        <p class="mb-3 opacity-75">Your target career: <strong>{{ analysis.career.title }}</strong>
+          {% if s.readiness_percent is not none %} · Readiness so far: <strong>{{ s.readiness_percent }}%</strong> (based on {{ s.assessed }} assessed skills){% endif %}</p>
+        <a href="{{ url_for('assessment.assessment') }}" class="btn btn-light me-2">Update assessment</a>
+        <a href="{{ url_for('career.careers') }}" class="btn btn-outline-light">Change career</a>
+      {% else %}
+        <p class="mb-3 opacity-75">Choose a career goal to get your personalised skill gap analysis.</p>
+        <a href="{{ url_for('career.careers') }}" class="btn btn-light">Choose a career</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">{{ stat('bi-bullseye', 'blue', analysis.career.title if analysis.career else 'Not selected', 'Selected career goal') }}</div>
+  <div class="col-6 col-lg-3">{{ stat('bi-ui-checks', 'purple', s.assessed ~ ' / ' ~ s.total_required, 'Skills assessed') }}</div>
+  <div class="col-6 col-lg-3">{{ stat('bi-list-stars', 'grey', s.total_required, 'Required skills') }}</div>
+  <div class="col-6 col-lg-3">{{ stat('bi-exclamation-diamond', 'red', s.weak + s.missing, 'Skills below requirement') }}</div>
+  <div class="col-6 col-lg-3">{{ stat('bi-x-octagon', 'amber', s.missing, 'Missing skills (gap ≥ 3)') }}</div>
+  <div class="col-6 col-lg-3">{{ stat('bi-question-circle', 'grey', s.not_assessed, 'Not assessed yet') }}</div>
+  <div class="col-6 col-lg-3">{{ stat('bi-check2-square', 'green', (counts.done ~ ' / ' ~ counts.total) if counts else '0 / 0', 'Completed learning tasks') }}</div>
+  <div class="col-6 col-lg-3">
+    <div class="card-x"><div class="d-flex justify-content-between"><span class="lbl text-muted">Overall learning progress</span><strong>{{ counts.percent if counts else 0 }}%</strong></div>
+      <div class="progress mt-3"><div class="progress-bar" style="width: {{ counts.percent if counts else 0 }}%"></div></div>
+      <small class="text-muted">{{ 'Roadmap task completion' if counts else 'Generate a roadmap to start' }}</small></div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-8"><div class="card-x"><div class="card-title-x">Required vs current skill level</div>
+    {% if analysis.skills %}<div class="chart-box"><canvas id="chartSkills" role="img" aria-label="Bar chart of required versus current skill levels"></canvas></div>
+    {% else %}{{ empty('bi-bar-chart', 'Select a career to see your skills chart.', url_for('career.careers'), 'Choose career') }}{% endif %}</div></div>
+  <div class="col-lg-4"><div class="card-x"><div class="card-title-x">Skill gap summary</div>
+    <div class="chart-box sm"><canvas id="chartStatus" role="img" aria-label="Doughnut chart of skill status"></canvas></div>
+    {% if analysis.skills %}<div class="d-flex justify-content-around mt-3 small text-center">
+      <div><strong class="text-danger">{{ s.high }}</strong><br>High</div><div><strong class="text-warning">{{ s.medium }}</strong><br>Medium</div><div><strong class="text-primary">{{ s.low }}</strong><br>Low</div></div>{% endif %}</div></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4"><div class="card-x"><div class="card-title-x">Weekly learning activity</div><div class="chart-box sm"><canvas id="chartWeekly" role="img" aria-label="Weekly activity chart"></canvas></div></div></div>
+  <div class="col-lg-4"><div class="card-x"><div class="card-title-x">Recommended next steps</div>
+    {% if steps %}<ul class="timeline">{% for st in steps %}
+      <li><div class="ti ic-blue"><i class="bi {{ st.icon }}"></i></div><a class="align-self-center fw-semibold text-body" href="{{ st.url }}">{{ st.text }}</a></li>{% endfor %}</ul>
+    {% else %}{{ empty('bi-trophy', "You're on track. Keep completing your roadmap tasks.") }}{% endif %}</div></div>
+  <div class="col-lg-4"><div class="card-x"><div class="card-title-x">Recent activity</div>
+    {% if activity %}<ul class="timeline">{% for a in activity %}
+      <li><div class="ti {{ 'ic-green' if a.event_type == 'task_completed' else 'ic-purple' if a.event_type in ('assessment', 'mock_interview') else 'ic-blue' }}"><i class="bi {{ 'bi-check2-circle' if a.event_type == 'task_completed' else 'bi-chat-square-quote' if a.event_type == 'mock_interview' else 'bi-ui-checks' if a.event_type == 'assessment' else 'bi-lightning-charge' }}"></i></div>
+        <div class="lh-sm"><div class="small fw-semibold">{{ a.description }}</div><small class="text-muted">{{ a.created_at.strftime('%d %b, %H:%M') }}</small></div></li>{% endfor %}</ul>
+    {% else %}{{ empty('bi-clock-history', 'No activity yet. Take your first assessment!') }}{% endif %}</div></div>
+</div>
+{% endblock %}

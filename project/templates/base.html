@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}Skill Gap Filler{% endblock %} · AI-Based Career Skill Gap Filler</title>
+  <link href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  {% block head %}{% endblock %}
+</head>
+<body>
+{% set shell = user and not public_page %}
+
+{% macro flashes() %}
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="flash-wrap">
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category if category in ['success','danger','warning','info'] else 'info' }} alert-dismissible fade show shadow" role="alert">
+          {{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  {% endwith %}
+{% endmacro %}
+{{ flashes() }}
+
+{% if shell %}
+  {# ===================== APPLICATION SHELL ===================== #}
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="{{ url_for('auth.index') }}">
+      <span class="brand-logo"><i class="bi bi-graph-up-arrow"></i></span><span>Skill Gap Filler</span>
+    </a>
+    <nav>
+      {% if user.role == 'admin' %}
+        <div class="nav-label">Administration</div>
+        <a class="side-link {{ 'active' if active_page == 'admin' }}" href="{{ url_for('admin.dashboard') }}"><i class="bi bi-shield-lock"></i>Admin dashboard</a>
+      {% else %}
+        <div class="nav-label">Main</div>
+        <a class="side-link {{ 'active' if active_page == 'dashboard' }}" href="{{ url_for('progress.dashboard') }}"><i class="bi bi-grid-1x2"></i>Dashboard</a>
+        <a class="side-link {{ 'active' if active_page == 'career' }}" href="{{ url_for('career.careers') }}"><i class="bi bi-bullseye"></i>Career goal</a>
+        <div class="nav-label">Skills</div>
+        <a class="side-link {{ 'active' if active_page == 'assessment' }}" href="{{ url_for('assessment.assessment') }}"><i class="bi bi-ui-checks"></i>Assessment</a>
+        <a class="side-link {{ 'active' if active_page == 'mock_interview' }}" href="{{ url_for('interview.mock_interview') }}"><i class="bi bi-chat-square-quote"></i>Mock interview</a>
+        <a class="side-link {{ 'active' if active_page == 'skill_gap' }}" href="{{ url_for('analysis.analyze_skills') }}"><i class="bi bi-bar-chart-steps"></i>Skill gap</a>
+        <a class="side-link {{ 'active' if active_page == 'recommendations' }}" href="{{ url_for('recommendation.ai_recommendations') }}"><i class="bi bi-stars"></i>AI recommendations</a>
+        <div class="nav-label">Learning</div>
+        <a class="side-link {{ 'active' if active_page == 'roadmap' }}" href="{{ url_for('recommendation.roadmap') }}"><i class="bi bi-map"></i>Roadmap</a>
+        <a class="side-link {{ 'active' if active_page == 'resources' }}" href="{{ url_for('recommendation.resources') }}"><i class="bi bi-collection-play"></i>Resources</a>
+        <a class="side-link {{ 'active' if active_page == 'progress' }}" href="{{ url_for('progress.progress') }}"><i class="bi bi-graph-up"></i>Progress</a>
+        <div class="nav-label">Account</div>
+        <a class="side-link {{ 'active' if active_page == 'profile' }}" href="{{ url_for('profile.profile') }}"><i class="bi bi-person-circle"></i>My profile</a>
+      {% endif %}
+    </nav>
+    <div class="sidebar-foot">
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="side-link w-100 border-0 bg-transparent text-danger" type="submit"><i class="bi bi-box-arrow-left"></i>Logout</button>
+      </form>
+    </div>
+  </aside>
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+  <header class="topbar">
+    <div class="d-flex align-items-center gap-3">
+      <button class="icon-btn d-lg-none" id="sidebarToggle" aria-label="Toggle navigation"><i class="bi bi-list fs-5"></i></button>
+      <h1 class="page-title">{% block page_title %}{% endblock %}</h1>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <div class="dropdown">
+        <button class="icon-btn" data-bs-toggle="dropdown" aria-label="Notifications" aria-expanded="false">
+          <i class="bi bi-bell"></i>
+          {% if notifications %}<span class="dot">{{ notifications|length }}</span>{% endif %}
+        </button>
+        <div class="dropdown-menu dropdown-menu-end p-2" style="min-width:290px">
+          <div class="fw-bold px-2 py-1">Notifications</div>
+          {% for n in notifications %}
+            <a class="dropdown-item d-flex gap-2 align-items-center text-wrap" href="{{ n.url }}"><i class="bi {{ n.icon }} text-primary"></i>{{ n.text }}</a>
+          {% else %}
+            <div class="text-muted px-2 py-2 small">You're all caught up.</div>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="dropdown">
+        <button class="btn p-0 border-0 d-flex align-items-center gap-2" data-bs-toggle="dropdown" aria-expanded="false">
+          {% if avatar %}<img class="avatar" src="{{ url_for('static', filename='uploads/' ~ avatar) }}" alt="Profile photo">
+          {% else %}<span class="avatar">{{ user.full_name[:1]|upper }}</span>{% endif %}
+          <span class="d-none d-md-block text-start lh-sm"><span class="fw-bold d-block">{{ user.full_name.split(' ')[0] }}</span><small class="text-muted text-capitalize">{{ user.role }}</small></span>
+          <i class="bi bi-chevron-down small text-muted d-none d-md-block"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          {% if user.role == 'student' %}<li><a class="dropdown-item" href="{{ url_for('profile.profile') }}"><i class="bi bi-person me-2"></i>My profile</a></li><li><hr class="dropdown-divider"></li>{% endif %}
+          <li><form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="dropdown-item text-danger" type="submit"><i class="bi bi-box-arrow-left me-2"></i>Logout</button></form></li>
+        </ul>
+      </div>
+    </div>
+  </header>
+  <main class="main">{% block content %}{% endblock %}</main>
+
+{% else %}
+  {# ===================== PUBLIC LAYOUT ===================== #}
+  <nav class="navbar navbar-expand-lg public-nav">
+    <div class="container">
+      <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="{{ url_for('auth.index') }}">
+        <span class="brand-logo"><i class="bi bi-graph-up-arrow"></i></span>Skill Gap Filler
+      </a>
+      <button class="navbar-toggler border-0" data-bs-toggle="collapse" data-bs-target="#pubNav" aria-label="Menu"><i class="bi bi-list fs-3"></i></button>
+      <div class="collapse navbar-collapse" id="pubNav">
+        <ul class="navbar-nav mx-auto">
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.index') }}#how">How it works</a></li>
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.index') }}#features">Features</a></li>
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.index') }}#careers">Careers</a></li>
+        </ul>
+        <div class="d-flex gap-2">
+          {% if user %}
+            <a class="btn btn-gradient" href="{{ url_for('admin.dashboard' if user.role == 'admin' else 'progress.dashboard') }}">Go to dashboard</a>
+          {% else %}
+            <a class="btn btn-outline-gradient" href="{{ url_for('auth.login') }}">Login</a>
+            <a class="btn btn-gradient" href="{{ url_for('auth.register') }}">Get started</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </nav>
+  {% block public %}{% endblock %}
+  {% block footer %}
+  <footer class="footer">
+    <div class="container">
+      <div class="row g-4">
+        <div class="col-md-5">
+          <div class="d-flex align-items-center gap-2 text-white fw-bold mb-2"><span class="brand-logo"><i class="bi bi-graph-up-arrow"></i></span>Skill Gap Filler</div>
+          <p class="small mb-0">AI-based career guidance that shows students exactly which skills to learn next.</p>
+        </div>
+        <div class="col-6 col-md-3"><div class="text-white fw-bold mb-2">Platform</div>
+          <ul class="list-unstyled small mb-0"><li><a href="{{ url_for('auth.index') }}#how">How it works</a></li><li><a href="{{ url_for('auth.index') }}#features">Features</a></li><li><a href="{{ url_for('auth.index') }}#careers">Careers</a></li></ul></div>
+        <div class="col-6 col-md-4"><div class="text-white fw-bold mb-2">Account</div>
+          <ul class="list-unstyled small mb-0"><li><a href="{{ url_for('auth.login') }}">Login</a></li><li><a href="{{ url_for('auth.register') }}">Register</a></li><li><a href="{{ url_for('auth.admin_login') }}">Admin login</a></li></ul></div>
+      </div>
+      <hr class="border-secondary mt-4"><div class="small text-center">© {{ now_year }} AI-Based Career Skill Gap Filler. Built with Flask, SQLite and Bootstrap.</div>
+    </div>
+  </footer>
+  {% endblock %}
+{% endif %}
+
+<script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+{% if use_charts %}<script src="{{ url_for('static', filename='vendor/chart.umd.js') }}"></script>{% endif %}
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% if use_charts %}<script src="{{ url_for('static', filename='js/charts.js') }}"></script>{% endif %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

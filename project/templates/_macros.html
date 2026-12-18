@@ -1,0 +1,15 @@
+{% macro dots(level) %}<span class="level-dots" aria-label="Level {{ level or 0 }} of 5">{% for i in range(1, 6) %}<span class="{{ 'on' if level and i <= level }}"></span>{% endfor %}</span>{% endmacro %}
+
+{% macro priority(p) %}{% if p == 'high' %}<span class="pill pill-high"><i class="bi bi-exclamation-octagon"></i>High</span>{% elif p == 'medium' %}<span class="pill pill-medium"><i class="bi bi-exclamation-triangle"></i>Medium</span>{% elif p == 'low' %}<span class="pill pill-low"><i class="bi bi-arrow-down-circle"></i>Low</span>{% else %}<span class="pill pill-na">—</span>{% endif %}{% endmacro %}
+
+{% macro status(s) %}{% if s == 'met' %}<span class="pill pill-met"><i class="bi bi-check-circle"></i>Met</span>{% elif s == 'weak' %}<span class="pill pill-medium"><i class="bi bi-dash-circle"></i>Weak</span>{% elif s == 'missing' %}<span class="pill pill-high"><i class="bi bi-x-circle"></i>Missing</span>{% else %}<span class="pill pill-na"><i class="bi bi-question-circle"></i>Not assessed</span>{% endif %}{% endmacro %}
+
+{% macro stat(icon, color, value, label) %}
+<div class="card-x"><div class="stat"><div class="icon ic-{{ color }}"><i class="bi {{ icon }}"></i></div><div><div class="num">{{ value }}</div><div class="lbl">{{ label }}</div></div></div></div>
+{% endmacro %}
+
+{% macro empty(icon, text, url=None, button=None) %}
+<div class="empty"><i class="bi {{ icon }}"></i><p class="mb-2">{{ text }}</p>{% if url %}<a class="btn btn-gradient btn-sm" href="{{ url }}">{{ button }}</a>{% endif %}</div>
+{% endmacro %}
+
+{% macro type_icon(t) %}{% if t == 'youtube' %}bi-youtube{% elif t == 'course' %}bi-mortarboard{% elif t == 'documentation' %}bi-book{% elif t == 'practice' %}bi-controller{% else %}bi-trophy{% endif %}{% endmacro %}

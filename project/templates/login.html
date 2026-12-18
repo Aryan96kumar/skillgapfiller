@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Admin login' if is_admin_page else 'Login' }}{% endblock %}
+{% block public %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="text-center mb-4">
+      <span class="brand-logo mx-auto mb-3" style="width:52px;height:52px;font-size:1.5rem"><i class="bi {{ 'bi-shield-lock' if is_admin_page else 'bi-box-arrow-in-right' }}"></i></span>
+      <h3 class="mb-1">{{ 'Admin login' if is_admin_page else 'Welcome back' }}</h3>
+      <p class="text-muted mb-0">{{ 'Authorised administrators only' if is_admin_page else 'Log in to continue your learning' }}</p>
+    </div>
+    <form method="post" class="needs-validation" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-3">
+        <label class="form-label" for="email">Email address</label>
+        <input class="form-control" id="email" name="email" type="email" value="{{ email }}" required autocomplete="username">
+        <div class="invalid-feedback">Enter your email address.</div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="password">Password</label>
+        <div class="input-icon">
+          <input class="form-control" id="password" name="password" type="password" required autocomplete="current-password">
+          <button type="button" class="toggle-pw" aria-label="Show password"><i class="bi bi-eye"></i></button>
+        </div>
+        <div class="invalid-feedback">Enter your password.</div>
+      </div>
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <div class="form-check"><input class="form-check-input" type="checkbox" name="remember" id="remember"><label class="form-check-label" for="remember">Remember me</label></div>
+        <a href="{{ url_for('auth.forgot_password') }}" class="small fw-semibold">Forgot password?</a>
+      </div>
+      <button class="btn btn-gradient w-100 py-2" type="submit">Login</button>
+    </form>
+    {% if is_admin_page %}
+      <p class="text-center text-muted mt-4 mb-0"><a href="{{ url_for('auth.login') }}">Student login</a></p>
+    {% else %}
+      <div class="d-flex align-items-center gap-2 my-3">
+        <hr class="flex-grow-1 my-0"><span class="small text-muted">or try instantly</span><hr class="flex-grow-1 my-0">
+      </div>
+      <form method="post" action="{{ url_for('auth.demo_login') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-outline-gradient w-100 py-2" type="submit" id="demoLoginBtn">
+          <i class="bi bi-lightning-charge-fill me-1"></i>One-Click Demo Student Login
+        </button>
+        <div class="text-center small text-muted mt-1">Logs into <code>{{ demo_email }}</code></div>
+      </form>
+      <p class="text-center text-muted mt-3 mb-0">New here? <a class="fw-semibold" href="{{ url_for('auth.register') }}">Create an account</a></p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

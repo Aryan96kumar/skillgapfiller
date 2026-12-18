@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "_macros.html" import dots, stat, empty, status %}
+{% set active_page = 'progress' %}
+{% set use_charts = True %}
+{% block title %}Progress{% endblock %}
+{% block page_title %}Progress tracking{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <p class="text-muted mb-0">Skill levels changed? Re-take the assessment and your progress, gap analysis and roadmap status will update.</p>
+  <a class="btn btn-gradient" href="{{ url_for('assessment.assessment') }}"><i class="bi bi-arrow-repeat me-1"></i>Reassess my skills</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3"><div class="card-x"><div class="d-flex justify-content-between"><span class="text-muted small">Overall progress</span><strong data-rm-percent>{{ counts.percent if counts else 0 }}%</strong></div>
+    <div class="progress mt-3"><div class="progress-bar" data-rm-bar style="width: {{ counts.percent if counts else 0 }}%"></div></div><small class="text-muted">Active roadmap</small></div></div>
+  <div class="col-6 col-lg-3">{{ stat('bi-check2-square', 'green', counts.done if counts else 0, 'Completed tasks (active roadmap)') }}</div>
+  <div class="col-6 col-lg-3">{{ stat('bi-hourglass-split', 'amber', counts.pending if counts else 0, 'Pending tasks') }}</div>
+  <div class="col-6 col-lg-3">{{ stat('bi-trophy', 'purple', total_done, 'Tasks completed all-time') }}</div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-7"><div class="card-x"><div class="card-title-x">Skill improvement (first vs latest level)</div><div class="chart-box"><canvas id="chartImprove" role="img" aria-label="Skill improvement chart"></canvas></div></div></div>
+  <div class="col-lg-5"><div class="card-x"><div class="card-title-x">Weekly learning activity</div><div class="chart-box"><canvas id="chartWeeklyP" role="img" aria-label="Weekly activity"></canvas></div></div></div>
+  <div class="col-lg-6"><div class="card-x"><div class="card-title-x">Roadmap completion by week</div><div class="chart-box sm"><canvas id="chartRoadmap" role="img" aria-label="Roadmap completion"></canvas></div></div></div>
+  <div class="col-lg-6"><div class="card-x"><div class="card-title-x">Assessment quiz scores over time</div><div class="chart-box sm"><canvas id="chartScores" role="img" aria-label="Quiz score history"></canvas></div></div></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6"><div class="card-x"><div class="card-title-x"><span>Pending tasks</span><a href="{{ url_for('recommendation.roadmap') }}" class="small">Open roadmap</a></div>
+    {% if pending %}<ul class="list-group list-group-flush">{% for t in pending %}
+      <li class="list-group-item px-0 d-flex justify-content-between gap-2"><span><strong class="text-muted small me-2">W{{ t.week_number }}</strong>{{ t.title }}</span><small class="text-muted text-nowrap">{{ t.estimated_hours|round(1) }} h</small></li>{% endfor %}</ul>
+    {% elif roadmap %}{{ empty('bi-trophy', 'All roadmap tasks are complete. Reassess to see what is next.') }}
+    {% else %}{{ empty('bi-map', 'No active roadmap.', url_for('recommendation.ai_recommendations'), 'Generate one') }}{% endif %}</div></div>
+  <div class="col-lg-6"><div class="card-x"><div class="card-title-x">Previous assessment results</div>
+    {% if attempts %}<div class="table-responsive"><table class="table mb-0"><thead><tr><th>Date</th><th>Career</th><th>Score</th></tr></thead><tbody>
+      {% for a in attempts %}<tr><td>{{ a.created_at.strftime('%d %b %Y, %H:%M') }}</td><td>{{ a.career_title or '—' }}</td>
+        <td>{% if a.total_questions %}{{ a.score_percent|round|int }}% <small class="text-muted">({{ a.correct_answers }}/{{ a.total_questions }})</small>{% else %}<span class="text-muted">Self-assessment</span>{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>{% else %}{{ empty('bi-ui-checks', 'No assessments yet.', url_for('assessment.assessment'), 'Take assessment') }}{% endif %}</div></div>
+  <div class="col-12"><div class="card-x"><div class="card-title-x">Updated skill proficiency</div>
+    {% if analysis.skills %}<div class="table-responsive"><table class="table mb-0"><thead><tr><th>Skill</th><th>Current</th><th>Required</th><th>Status</th></tr></thead><tbody>
+      {% for sk in analysis.skills %}<tr><td class="fw-semibold">{{ sk.name }}</td>
+        <td>{% if sk.current %}{{ dots(sk.current) }} {{ sk.current_name }}{% else %}<span class="text-muted">Not assessed</span>{% endif %}</td>
+        <td>{{ dots(sk.required) }} {{ sk.required_name }}</td><td>{{ status(sk.status) }}</td></tr>{% endfor %}
+    </tbody></table></div>{% else %}{{ empty('bi-bullseye', 'Choose a career to track skill proficiency.', url_for('career.careers'), 'Choose career') }}{% endif %}</div></div>
+</div>
+{% endblock %}
